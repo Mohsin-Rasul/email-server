@@ -1,7 +1,7 @@
 
-# Secure Local Email Server Infrastructure
+# Email Server Infrastructure
 
-This repository contains the configuration guides and automation scripts for deploying a private, highly secure email server. The infrastructure isolates mail traffic on a private network while permitting seamless, authenticated client-to-client interaction using Mozilla Thunderbird.
+This repository contains the configuration guides and automation scripts for deploying a private, secure email server. The infrastructure isolates mail traffic on a private network while permitting seamless, authenticated client-to-client interaction using Mozilla Thunderbird.
 
 ## Technical Stack
 * **Operating System:** Ubuntu Linux Server
@@ -107,9 +107,22 @@ sudo adduser username
 
 ---
 
-## Client Setup (Mozilla Thunderbird)
+## Client Setup & Automation (Mozilla Thunderbird)
 
-To connect to the mail server, ensure the client machine is authenticated on the same Tailscale network as the server. Use the following parameters to configure the client:
+### 1. Automated Client Installation
+
+To automate the installation of Thunderbird on Ubuntu client nodes, install Ansible and run the included playbook directly on the client machine:
+
+```bash
+sudo apt update
+sudo apt install ansible -y
+sudo ansible-playbook installThunderbird.yml --connection=local
+
+```
+
+### 2. Client Configuration
+
+Once installed, launch the application by typing `thunderbird` in your terminal. To connect to the mail server, ensure the client machine is authenticated on the same Tailscale network as the server. Use the following parameters to configure the client:
 
 * **Incoming Server (IMAP):** Port 993
 * **Outgoing Server (SMTP):** Port 465
