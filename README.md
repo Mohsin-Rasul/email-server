@@ -1,118 +1,121 @@
 
-# Secure Small Network & Automation Toolkit
+# Secure Local Email Server Infrastructure
 
-Developed for the National CERT Internship Program, this mini-project demonstrates a fully functioning local email infrastructure hosted on a hardened Ubuntu virtual machine. It features self-signed SSL/TLS encryption, strict UFW firewall policies, least-privilege access controls, and a custom Python automation script to continuously validate the network's security posture.
+This repository contains the configuration guides and automation scripts for deploying a private, highly secure email server. The infrastructure isolates mail traffic on a private network while permitting seamless, authenticated client-to-client interaction using Mozilla Thunderbird.
 
-## Project Details
-* **Domain:** `internal.lab`
-* **Team:** Mohsin Rasul, Usman, Rana Rameez, Abdul Rehman, Hasnain Masood
-* **Technologies:** Postfix, Dovecot, OpenSSL, Python 3, UFW, Ubuntu (VMware)
+## Technical Stack
+* **Operating System:** Ubuntu Linux Server
+* **MTA (Mail Transfer Agent):** Postfix
+* **MDA (Mail Delivery Agent):** Dovecot
+* **Cryptography:** OpenSSL (Self-Signed Certificates)
+* **Networking:** Tailscale (Mesh VPN)
+* **Domain:** `nastp.lab`
+* **Automation:** Ansible
 
-## 1. Core Infrastructure Setup
+## Repository Contents
+* `installThunderbird.yml`: Ansible playbook for automated Thunderbird deployment across Linux client nodes.
+* `Project_Report.pdf`: Comprehensive documentation of the architecture, troubleshooting, and configuration processes.
 
-**User Account Creation**
-Created system accounts for the team to establish separate, least-privilege mailboxes:
+---
+
+## Core Configuration Steps
+
+### 1. Service Installation
+Update your system and install the required mail utilities. When prompted by Postfix, select "Internet Site" and set the system mail name to `nastp.lab`.
 ```bash
-sudo adduser mohsin
-sudo adduser usman
-sudo adduser rameez
-sudo adduser rehman
-sudo adduser hasnain
+sudo apt update
+sudo apt install postfix dovecot-core dovecot-imapd -y
 
 ```
 
-**SSL/TLS Certificate**
-Generated a self-signed certificate to secure the network traffic:
+### 2. Cryptographic Setup (OpenSSL)
+
+Generate a self-signed certificate for the local domain to enforce TLS encryption over the network.
 
 ```bash
-sudo openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout /etc/ssl/private/internal.lab.key -out /etc/ssl/certs/internal.lab.crt
+sudo openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout /etc/ssl/private/nastp.lab.key -out /etc/ssl/certs/nastp.lab.crt
 
 ```
 
-**Postfix SMTP Configuration**
-Configured Postfix to use the SSL certificate:
+### 3. Postfix (SMTP) Configuration
+
+Configure Postfix to use the generated certificates and enable the secure submission port.
 
 ```bash
-sudo postconf -e 'smtpd_tls_cert_file = /etc/ssl/certs/internal.lab.crt'
-sudo postconf -e 'smtpd_tls_key_file = /etc/ssl/private/internal.lab.key'
+sudo postconf -e 'smtpd_tls_cert_file = /etc/ssl/certs/nastp.lab.crt'
+sudo postconf -e 'smtpd_tls_key_file = /etc/ssl/private/nastp.lab.key'
 sudo postconf -e 'smtpd_use_tls = yes'
 
 ```
 
-Opened Port 465 by editing `/etc/postfix/master.cf` and uncommenting:
+Uncomment the `submissions` section in `/etc/postfix/master.cf` to enable Port 465, then restart Postfix:
 
-```text
-submissions     inet  n       -       y       -       -       smtpd
-  -o syslog_name=postfix/submissions
-  -o smtpd_tls_wrappermode=yes
+```bash
+sudo systemctl restart postfix
 
 ```
 
-Restarted Postfix: `sudo systemctl restart postfix`
+### 4. Dovecot (IMAP) Configuration
 
-**Dovecot IMAP Configuration**
-Enabled SSL in `/etc/dovecot/conf.d/10-ssl.conf`:
+Point Dovecot to the SSL certificates in `/etc/dovecot/conf.d/10-ssl.conf`:
 
 ```text
 ssl = yes
-ssl_cert = </etc/ssl/certs/internal.lab.crt
-ssl_key = </etc/ssl/private/internal.lab.key
+ssl_cert = </etc/ssl/certs/nastp.lab.crt
+ssl_key = </etc/ssl/private/nastp.lab.key
 
 ```
 
-Restarted Dovecot: `sudo systemctl restart dovecot`
-
-## 2. Client Setup (Thunderbird)
-
-End devices were configured to connect to the server manually over the bridged network. Due to the private network structure, the self-signed certificate exception was permanently accepted on the initial connection.
-
-* **IMAP (Incoming):** Port 993 | SSL/TLS | Normal Password
-* **SMTP (Outgoing):** Port 465 | SSL/TLS | Normal Password
-
-## 3. System Hardening
-
-The Ubuntu host was locked down to ensure a secure operating environment.
-
-**Firewall Configuration (UFW)**
-Default policies were applied to drop unused traffic, explicitly allowing only SSH and secure mail ports:
-
-```bash
-sudo ufw allow 22/tcp
-sudo ufw allow 465/tcp
-sudo ufw allow 993/tcp
-sudo ufw enable
-
-```
-
-**SSH Hardening**
-Root login was permanently disabled to enforce least-privilege access. Modified `/etc/ssh/sshd_config`:
+Enable the Postfix auth socket in `/etc/dovecot/conf.d/10-master.conf` so Postfix can verify user passwords during the handshake:
 
 ```text
-PermitRootLogin no
+unix_listener /var/spool/postfix/private/auth {
+  mode = 0666
+  user = postfix
+  group = postfix
+}
 
 ```
 
-Restarted SSH: `sudo systemctl restart ssh`
-
-## 4. Automation Toolkit
-
-A custom Python script (`securityCheck.py`) was developed to automatically poll the system's security posture and verify that all hardening measures remain active.
-
-**Execution:**
+Restart Dovecot to apply changes:
 
 ```bash
-sudo python3 securityCheck.py
+sudo systemctl restart dovecot
 
 ```
 
-**Validation Checks Performed:**
+### 5. Secure Network Routing (Tailscale)
 
-1. Verifies the Postfix service is actively running.
-2. Verifies the Dovecot service is actively running.
-3. Parses `/etc/ssh/sshd_config` to confirm root login is explicitly disabled.
-4. Checks UFW status to confirm the firewall is active.
-5. Verifies ports 22, 465, and 993 are the only allowed ingress routes.
+To keep the server off the public internet and bypass local NAT restrictions, deploy it behind a Tailscale mesh VPN.
+
+```bash
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up
+
+```
+
+Ensure your DNS server has an **A Record** pointing the hostname to your server's Tailscale IP, and an **MX Record** routing `nastp.lab` to the mail server.
+
+### 6. User Provisioning
+
+Because this setup utilizes local system accounts for mailboxes, simply add users via the Linux terminal. The OS will automatically provision their mailbox directories.
+
+```bash
+sudo adduser username
 
 ```
 
-```
+---
+
+## Client Setup (Mozilla Thunderbird)
+
+To connect to the mail server, ensure the client machine is authenticated on the same Tailscale network as the server. Use the following parameters to configure the client:
+
+* **Incoming Server (IMAP):** Port 993
+* **Outgoing Server (SMTP):** Port 465
+* **Connection Security:** SSL/TLS
+* **Authentication Method:** Normal Password
+* **Server Address:** Your server's Tailscale IP address (or `mail.nastp.lab` if DNS resolution is active).
+
+*Note: Because this infrastructure utilizes self-signed certificates for internal privacy, clients will need to accept a permanent security exception upon their first login to establish the encrypted tunnel.*
+
