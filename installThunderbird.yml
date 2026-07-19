@@ -1,0 +1,24 @@
+---
+- name: Deploy Thunderbird to Ubuntu Nodes
+  hosts: localhost
+  become: true
+  tasks:
+
+    - name: Ensure apt cache is up to date
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Install Thunderbird via APT
+      apt:
+        name: thunderbird
+        state: present
+
+    - name: Verify Thunderbird installation status
+      command: thunderbird --version
+      register: thunderbird_version
+      changed_when: false
+
+    - name: Print installed version
+      debug:
+        msg: "Thunderbird successfully installed! Version: {{ thunderbird_version.stdout }}"
