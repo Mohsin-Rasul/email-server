@@ -1,6 +1,4 @@
-Here is the updated `README.md` perfectly aligned with the configuration and architectural changes detailed in your final LaTeX report. I removed the Tailscale dependencies and updated Step 5 and the client settings to reflect the VMware Bridged Mode and the Netplan static IP (192.168.18.78).
 
-```markdown
 # Email Server Infrastructure
 
 This repository contains the configuration guides and automation scripts for deploying a private, secure email server. The infrastructure isolates mail traffic on a private network while permitting seamless, authenticated client-to-client interaction using Mozilla Thunderbird.
