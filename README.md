@@ -1,4 +1,3 @@
-
 # Email Server Infrastructure
 
 This repository contains the configuration guides and automation scripts for deploying a private, secure email server. The infrastructure isolates mail traffic on a private network while permitting seamless, authenticated client-to-client interaction using Mozilla Thunderbird.
@@ -14,7 +13,8 @@ This repository contains the configuration guides and automation scripts for dep
 
 ## Repository Contents
 * `installThunderbird.yml`: Ansible playbook for automated Thunderbird deployment across Linux client nodes.
-* `Project_Report.pdf`: Comprehensive documentation of the architecture, troubleshooting, and configuration processes.
+* `addUsrNew.sh`: user sync script. It reads `users.csv`, creates any missing mail accounts with no login shell and a random password, builds each user's Maildir with `700` permissions, and keeps the generated credentials in a `600` file.
+* `MiniProject-Secure-Email-Server.pdf`: the full project report, covering the architecture, configuration and troubleshooting.
 
 ---
 
@@ -25,7 +25,6 @@ Update your system and install the required mail utilities. When prompted by Pos
 ```bash
 sudo apt update
 sudo apt install postfix dovecot-core dovecot-imapd -y
-
 ```
 
 ### 2. Cryptographic Setup (OpenSSL)
@@ -34,7 +33,6 @@ Generate a self-signed certificate for the local domain to enforce TLS encryptio
 
 ```bash
 sudo openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout /etc/ssl/private/nastp.lab.key -out /etc/ssl/certs/nastp.lab.crt
-
 ```
 
 ### 3. Postfix (SMTP) Configuration
@@ -45,14 +43,12 @@ Configure Postfix to use the generated certificates and enable the secure submis
 sudo postconf -e 'smtpd_tls_cert_file = /etc/ssl/certs/nastp.lab.crt'
 sudo postconf -e 'smtpd_tls_key_file = /etc/ssl/private/nastp.lab.key'
 sudo postconf -e 'smtpd_use_tls = yes'
-
 ```
 
 Uncomment the `submissions` section in `/etc/postfix/master.cf` to enable Port 465, then restart Postfix:
 
 ```bash
 sudo systemctl restart postfix
-
 ```
 
 ### 4. Dovecot (IMAP) Configuration
@@ -63,7 +59,6 @@ Point Dovecot to the SSL certificates in `/etc/dovecot/conf.d/10-ssl.conf`:
 ssl = yes
 ssl_cert = </etc/ssl/certs/nastp.lab.crt
 ssl_key = </etc/ssl/private/nastp.lab.key
-
 ```
 
 Enable the Postfix auth socket in `/etc/dovecot/conf.d/10-master.conf` so Postfix can verify user passwords during the handshake:
@@ -74,14 +69,12 @@ unix_listener /var/spool/postfix/private/auth {
   user = postfix
   group = postfix
 }
-
 ```
 
 Restart Dovecot to apply changes:
 
 ```bash
 sudo systemctl restart dovecot
-
 ```
 
 ### 5. Static Network Routing (Netplan)
@@ -104,14 +97,12 @@ network:
           via: 192.168.18.1
       nameservers:
         addresses: [8.8.8.8, 1.1.1.1]
-
 ```
 
 Apply the configuration to the kernel:
 
 ```bash
 sudo netplan apply
-
 ```
 
 ### 6. User Provisioning
@@ -120,7 +111,6 @@ Because this setup utilizes local system accounts for mailboxes, simply add user
 
 ```bash
 sudo adduser username
-
 ```
 
 ---
@@ -135,7 +125,6 @@ To automate the installation of Thunderbird on Ubuntu client nodes, install Ansi
 sudo apt update
 sudo apt install ansible -y
 sudo ansible-playbook installThunderbird.yml --connection=local
-
 ```
 
 ### 2. Client Configuration
@@ -149,7 +138,3 @@ Once installed, launch the application by typing `thunderbird` in your terminal.
 * **Server Address:** `192.168.18.78`
 
 *Note: Because this infrastructure utilizes self-signed certificates for internal privacy, clients will need to accept a permanent security exception upon their first login to establish the encrypted tunnel.*
-
-```
-
-```
